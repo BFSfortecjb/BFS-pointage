@@ -506,9 +506,12 @@ body {
 
 .pt-suivi-onglets {
   display: flex;
+  flex-wrap: wrap; /* 5 sous-onglets : passent à la ligne au lieu de déborder de l'écran (iPhone) */
   gap: 8px;
   margin-bottom: 12px;
 }
+
+.pt-suivi-onglets button { white-space: nowrap; }
 
 .pt-suivi-annee-nav {
   display: flex;
