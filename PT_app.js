@@ -4115,6 +4115,19 @@ async function ptRenderOngletPointage(conteneur) {
       ${enDeplacementInterAgence ? '<span class="pt-badge pt-badge-ok">Déplacement en cours</span>' : ''}
       <p class="pt-info">Trajet entre deux lieux de travail (ex. BFS 85 ↔ BFS 29) : peut se pointer à tout moment, y compris un jour non ouvré. Compte comme temps de travail effectif (règle CCN).</p>
       <button id="pt-btn-trajet" class="pt-btn pt-btn-grand">${ptEchapperHtml(labelBoutonTrajet)}</button>
+
+      <button id="pt-btn-trajet-manuel" class="pt-btn pt-btn-secondaire pt-btn-petit">Saisir un trajet manquant</button>
+      <form id="pt-form-trajet-manuel" hidden class="pt-form-manuel">
+        <label>Type
+          <select name="type">
+            <option value="trajet_inter_site_debut">Départ trajet inter-agence</option>
+            <option value="trajet_inter_site_fin" selected>Arrivée trajet inter-agence</option>
+          </select>
+        </label>
+        <label>Date <input type="date" name="date" value="${ptDateDuJour()}" required /></label>
+        <label>Heure <input type="time" name="heure" required /></label>
+        <button type="submit" class="pt-btn pt-btn-petit">Valider</button>
+      </form>
     </section>
 
     <section class="pt-carte">
@@ -4416,6 +4429,29 @@ async function ptRenderOngletPointage(conteneur) {
   majAffichageFormationManuel();
   champTypeManuel.addEventListener('change', majAffichageBlocActiviteManuel);
   champTypeActiviteManuel.addEventListener('change', majAffichageFormationManuel);
+
+  // Saisie d'un départ/arrivée de trajet inter-agence oublié, sous le bouton
+  // de trajet (demande Jeremy, 2026-11-26) — même principe que la saisie
+  // manuelle du pointage journalier juste au-dessus.
+  document.getElementById('pt-btn-trajet-manuel').addEventListener('click', () => {
+    const formTrajet = document.getElementById('pt-form-trajet-manuel');
+    formTrajet.hidden = !formTrajet.hidden;
+  });
+  document.getElementById('pt-form-trajet-manuel').addEventListener('submit', async (evenement) => {
+    evenement.preventDefault();
+    const donneesTrajet = new FormData(evenement.target);
+    const dateTrajet = donneesTrajet.get('date');
+    try {
+      await ptEnregistrerHorodatage(donneesTrajet.get('type'), {
+        manuel: true,
+        moment: new Date(`${dateTrajet}T${donneesTrajet.get('heure')}:00`),
+        date: dateTrajet,
+      });
+      ptRenderOngletPointage(conteneur);
+    } catch (erreur) {
+      PT_DEBUG.log(`Échec de la saisie manuelle du trajet : ${erreur.message}`, true);
+    }
+  });
 
   document.getElementById('pt-form-manuel').addEventListener('submit', async (evenement) => {
     evenement.preventDefault();
