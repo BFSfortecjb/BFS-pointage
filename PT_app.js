@@ -690,6 +690,7 @@ async function ptRenderSuiviJourParJour(zoneContenu, conteneur) {
               ${ptRenderBlocActivites('Activités', orphelines)}`;
           })()}
           ${j.horodatages.length > 0 ? ptFormAjoutActivite(j.date, j.horodatages) : ''}
+          ${ptFormAjoutHorodatageJour(j.date, j.incoherences)}
         </li>`).join('') || '<li class="pt-liste-vide">Aucune donnée sur cette période.</li>'}
     </ul>
     <button id="pt-btn-suivi-plus" class="pt-btn pt-btn-secondaire pt-btn-petit">Voir plus de jours</button>`;
@@ -726,6 +727,19 @@ function ptBrancherEditionLignesSuivi(zoneContenu, conteneur) {
       formulaire.hidden = true;
       formulaire.reset();
       formulaire.previousElementSibling.hidden = false;
+      return;
+    }
+
+    if (evenement.target.matches('.pt-btn-ouvrir-ajout-horodatage')) {
+      evenement.target.hidden = true;
+      evenement.target.nextElementSibling.hidden = false;
+      return;
+    }
+    if (evenement.target.matches('.pt-btn-annuler-ajout-horodatage')) {
+      const formulaireH = evenement.target.closest('.pt-form-ajout-horodatage-jour');
+      formulaireH.hidden = true;
+      formulaireH.reset();
+      formulaireH.previousElementSibling.hidden = false;
       return;
     }
 
@@ -809,6 +823,26 @@ function ptBrancherEditionLignesSuivi(zoneContenu, conteneur) {
 
   zoneContenu.addEventListener('submit', async (evenement) => {
     const formulaire = evenement.target;
+
+    if (formulaire.matches('.pt-form-ajout-horodatage-jour')) {
+      evenement.preventDefault();
+      const dateH = formulaire.closest('.pt-ajout-horodatage-jour').dataset.date;
+      const donneesH = new FormData(formulaire);
+      const boutonH = formulaire.querySelector('button[type="submit"]');
+      boutonH.disabled = true;
+      try {
+        await ptEnregistrerHorodatage(donneesH.get('type'), {
+          manuel: true,
+          moment: new Date(`${dateH}T${donneesH.get('heure')}:00`),
+          date: dateH,
+        });
+        rafraichir();
+      } catch (erreur) {
+        PT_DEBUG.log(`Échec de l'ajout du pointage manquant : ${erreur.message}`, true);
+        boutonH.disabled = false;
+      }
+      return;
+    }
 
     if (formulaire.matches('.pt-form-ajout-activite-jour')) {
       evenement.preventDefault();
@@ -1095,6 +1129,33 @@ function ptFormAjoutActivite(dateIso, horodatagesJour) {
         <label>Commentaire <input type="text" name="commentaire" maxlength="200" /></label>
         <button type="submit" class="pt-btn pt-btn-petit">Ajouter</button>
         <button type="button" class="pt-btn pt-btn-secondaire pt-btn-petit pt-btn-annuler-ajout-activite">Annuler</button>
+      </form>
+    </div>`;
+}
+
+// Ajout d'un pointage manquant directement sur un jour de Suivi (demande
+// Jeremy, 2026-11-26 : "il me manque un trajet (arrivée) je ne peux pas
+// l'ajouter manuellement" — la saisie manuelle n'existait que dans l'onglet
+// Pointage, hors de la ligne du jour signalé en rouge). Le type proposé par
+// défaut suit l'incohérence détectée ; la date est celle du jour affiché.
+function ptFormAjoutHorodatageJour(dateIso, incoherences) {
+  const texte = (incoherences || []).join(' ');
+  const typeParDefaut = texte.includes('Trajet inter-agence') ? 'trajet_inter_site_fin'
+    : texte.includes('Retour de pause') ? 'pause_fin'
+    : texte.includes('Départ non pointé') ? 'depart'
+    : 'arrivee';
+  return `
+    <div class="pt-ajout-horodatage-jour" data-date="${dateIso}">
+      <button type="button" class="pt-btn pt-btn-secondaire pt-btn-petit pt-btn-ouvrir-ajout-horodatage">+ Ajouter un pointage manquant</button>
+      <form class="pt-form-edition-ligne pt-form-ajout-horodatage-jour" hidden>
+        <label>Type
+          <select name="type">
+            ${Object.entries(PT_LABELS_HORODATAGE).map(([v, l]) => `<option value="${v}"${v === typeParDefaut ? ' selected' : ''}>${ptEchapperHtml(l)}</option>`).join('')}
+          </select>
+        </label>
+        <label>Heure <input type="time" name="heure" required /></label>
+        <button type="submit" class="pt-btn pt-btn-petit">Ajouter</button>
+        <button type="button" class="pt-btn pt-btn-secondaire pt-btn-petit pt-btn-annuler-ajout-horodatage">Annuler</button>
       </form>
     </div>`;
 }

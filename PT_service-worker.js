@@ -8,7 +8,7 @@
 // données (/auth/, /rest/).
 // =========================================================================
 
-const VERSION_CACHE = 'pointage-v52';
+const VERSION_CACHE = 'pointage-v53';
 
 const FICHIERS_APP_SHELL = [
   './',
